@@ -10,14 +10,19 @@ const Layout = () => {
     return (
         <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-main)' }}>
             <Sidebar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />
-            <main style={{
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                minWidth: 0,
-                paddingLeft: isCollapsed ? 'var(--sidebar-collapsed)' : 'var(--sidebar-width)',
-                transition: 'padding-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}>
+            <motion.main
+                animate={{
+                    paddingLeft: isCollapsed ? 'var(--sidebar-collapsed)' : 'var(--sidebar-width)'
+                }}
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    minWidth: 0,
+                    background: 'var(--bg-main)'
+                }}
+            >
                 {/* 
                    Checking if sidebar is collapsed would require shared state. 
                    For now, we use a fixed margin or dynamic padding if we lift state.
@@ -67,7 +72,7 @@ const Layout = () => {
                     zIndex: -1,
                     pointerEvents: 'none'
                 }} />
-            </main>
+            </motion.main>
         </div>
     );
 };

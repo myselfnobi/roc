@@ -29,6 +29,10 @@
     --radius-xl: 16px;
     --radius-lg: 12px;
 
+    --sidebar-width: 280px;
+    --sidebar-collapsed: 90px;
+    --header-height: 80px;
+
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
