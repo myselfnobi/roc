@@ -12,7 +12,10 @@ import {
     ChevronRight,
     Loader2,
     Save,
-    History
+    History,
+    Undo2,
+    Redo2,
+    Eraser
 } from 'lucide-react';
 import { analyzePrescription } from '../../services/aiService';
 import { doctorService } from '../../services/doctorService';
@@ -36,6 +39,10 @@ const SmartScript = () => {
 
     const [selectedPatient, setSelectedPatient] = useState({ id: 'pt-001', name: 'John Doe' }); // Mock
 
+    const [isEraser, setIsEraser] = useState(false);
+    const [history, setHistory] = useState([]);
+    const [historyStep, setHistoryStep] = useState(-1);
+
     useEffect(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -44,11 +51,20 @@ const SmartScript = () => {
         context.lineWidth = 3;
         context.lineCap = "round";
         setCtx(context);
+
+        // Save initial blank stat
+        setTimeout(() => {
+            const initialState = canvas.toDataURL();
+            setHistory([initialState]);
+            setHistoryStep(0);
+        }, 100);
     }, []);
 
     const startDrawing = (e) => {
         setIsDrawing(true);
         const { offsetX, offsetY } = e.nativeEvent;
+        ctx.strokeStyle = isEraser ? "#111" : "#ffffff";
+        ctx.lineWidth = isEraser ? 20 : 3;
         ctx.beginPath();
         ctx.moveTo(offsetX, offsetY);
     };
@@ -61,19 +77,71 @@ const SmartScript = () => {
     };
 
     const stopDrawing = () => {
+        if (!isDrawing) return;
         setIsDrawing(false);
         ctx.closePath();
+
+        // Save history
+        const newState = canvasRef.current.toDataURL();
+        const newHistory = history.slice(0, historyStep + 1);
+        setHistory([...newHistory, newState]);
+        setHistoryStep(newHistory.length);
     };
 
     const clearCanvas = () => {
         ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+        const newState = canvasRef.current.toDataURL();
+        const newHistory = history.slice(0, historyStep + 1);
+        setHistory([...newHistory, newState]);
+        setHistoryStep(newHistory.length);
+    };
+
+    const undo = () => {
+        if (historyStep > 0) {
+            const newStep = historyStep - 1;
+            setHistoryStep(newStep);
+            restoreCanvas(history[newStep]);
+        }
+    };
+
+    const redo = () => {
+        if (historyStep < history.length - 1) {
+            const newStep = historyStep + 1;
+            setHistoryStep(newStep);
+            restoreCanvas(history[newStep]);
+        }
+    };
+
+    const restoreCanvas = (dataUrl) => {
+        const img = new Image();
+        img.src = dataUrl;
+        img.onload = () => {
+            ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+            ctx.drawImage(img, 0, 0);
+        };
     };
 
     const handleAnalyze = async () => {
+        // Check if canvas is basically blank
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        const pixelData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let isBlank = true;
+        // Check a random sample of pixels to see if any are not black/transparent
+        for (let i = 0; i < pixelData.length; i += 400) {
+            if (pixelData[i] !== 0 || pixelData[i + 1] !== 0 || pixelData[i + 2] !== 0) {
+                isBlank = false;
+                break;
+            }
+        }
+
+        if (isBlank) {
+            alert("Canvas is empty! Please write a prescription first.");
+            return;
+        }
+
         setState(prev => ({ ...prev, status: "analyzing" }));
 
-        // In real SaaS, we would upload canvas to Storage first
-        // const imageURL = await uploadCanvasToFirebase(canvasRef.current);
         const simulatedURL = "handwritten_mock_url_" + Date.now();
 
         try {
@@ -144,9 +212,28 @@ const SmartScript = () => {
                         <h3 style={{ fontSize: '1.1rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <PenTool size={18} color="var(--brand-primary)" /> Handwritten Canvas
                         </h3>
-                        <button onClick={clearCanvas} style={{ background: 'none', border: 'none', color: 'var(--critical)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem' }}>
-                            <Trash2 size={14} /> Clear Board
-                        </button>
+                        <div style={{ display: 'flex', gap: '10px' }}>
+                            <div style={{ display: 'flex', gap: '4px', background: 'rgba(255,255,255,0.03)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                                <button onClick={undo} disabled={historyStep <= 0} style={{ background: 'none', border: 'none', color: historyStep <= 0 ? 'var(--text-muted)' : 'white', cursor: historyStep <= 0 ? 'not-allowed' : 'pointer', padding: '6px', borderRadius: '6px', opacity: historyStep <= 0 ? 0.5 : 1 }}>
+                                    <Undo2 size={16} />
+                                </button>
+                                <button onClick={redo} disabled={historyStep >= history.length - 1} style={{ background: 'none', border: 'none', color: historyStep >= history.length - 1 ? 'var(--text-muted)' : 'white', cursor: historyStep >= history.length - 1 ? 'not-allowed' : 'pointer', padding: '6px', borderRadius: '6px', opacity: historyStep >= history.length - 1 ? 0.5 : 1 }}>
+                                    <Redo2 size={16} />
+                                </button>
+                            </div>
+                            <div style={{ display: 'flex', gap: '4px', background: 'rgba(255,255,255,0.03)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                                <button onClick={() => setIsEraser(false)} style={{ background: !isEraser ? 'rgba(99,102,241,0.2)' : 'transparent', border: !isEraser ? '1px solid var(--brand-primary)' : '1px solid transparent', color: !isEraser ? 'var(--brand-primary)' : 'var(--text-muted)', cursor: 'pointer', padding: '6px', borderRadius: '6px', transition: 'all 0.2s' }}>
+                                    <PenTool size={16} />
+                                </button>
+                                <button onClick={() => setIsEraser(true)} style={{ background: isEraser ? 'rgba(99,102,241,0.2)' : 'transparent', border: isEraser ? '1px solid var(--brand-primary)' : '1px solid transparent', color: isEraser ? 'var(--brand-primary)' : 'var(--text-muted)', cursor: 'pointer', padding: '6px', borderRadius: '6px', transition: 'all 0.2s' }}>
+                                    <Eraser size={16} />
+                                </button>
+                            </div>
+                            <div style={{ width: '1px', background: 'var(--border-glass)', margin: '0 4px' }} />
+                            <button onClick={clearCanvas} style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: 'var(--critical)', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', padding: '0 12px', fontWeight: '600', transition: 'all 0.2s' }}>
+                                <Trash2 size={14} /> Clear
+                            </button>
+                        </div>
                     </div>
 
                     <div style={{ flex: 1, background: '#111', borderRadius: '16px', border: '1px solid var(--border-glass)', position: 'relative', overflow: 'hidden' }}>

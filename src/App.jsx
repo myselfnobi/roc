@@ -17,6 +17,7 @@ import PrescriptionManager from './pages/doctor/PrescriptionManager';
 import PatientHistory from './pages/doctor/PatientHistory';
 import SharedNotepad from './pages/doctor/SharedNotepad';
 import SmartScript from './pages/doctor/SmartScript';
+import Notifications from './pages/doctor/Notifications';
 import { AuthProvider } from './context/AuthContext';
 import { AppointmentProvider } from './context/AppointmentContext';
 import { motion } from 'framer-motion';
@@ -141,6 +142,7 @@ const App = () => {
                             <Route path="reports" element={<Analytics />} />
                             <Route path="records" element={<PatientHistory />} />
                             <Route path="notepad" element={<SharedNotepad />} />
+                            <Route path="notifications" element={<Notifications />} />
                             <Route path="smartscript" element={<SmartScript />} />
                             <Route path="beds" element={<BedManagement />} />
                             <Route path="settings" element={<Settings />} />
